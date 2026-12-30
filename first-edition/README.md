@@ -7,7 +7,7 @@
 - License: [LICENSE](../LICENSE) (`[P-URPL] Pointcove Universal Roblox Product License v1.0`)
 
 **Revised:** 12/29/2026  
-**Build Code:** `26DEC1` (API `v1.0.0`, Production Beta)
+**Build Code:** `26DEC1` (`v1.0.0`, Production Beta)
 
 ### Credits
 - `cascada` (modeling, hardware design, UI, software contribution, QC)

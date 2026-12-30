@@ -2,7 +2,7 @@
 
 LPX [ZL] First Edition is a loop-based architectural lighting system for Roblox. You group lights into loops, control each loop from a wall panel or from your own server scripts, and optionally link servers or external tools over MessagingService.
 
-This guide covers version 1.0.0 of the API layer and build `26DEC1` of the wall panel.
+This guide covers LPX [ZL] First Edition `v1.0.0` (build `26DEC1`).
 
 ## What Is in the Folder
 

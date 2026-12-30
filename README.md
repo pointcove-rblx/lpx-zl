@@ -13,7 +13,7 @@ This repository is organized by edition so First Edition stays intact while futu
 
 | Edition | Build | Status | Docs & Source |
 | --- | --- | --- | --- |
-| **LPX [ZL] First Edition** | `26DEC1` (API `v1.0.0`) | Production Beta | [README](first-edition/README.md) / [User Guide](first-edition/docs/LPX%20%5BZL%5D%20First%20Edition%20-%20User%20Guide.md) / [Source](first-edition/src/) |
+| **LPX [ZL] First Edition** | `26DEC1` (`v1.0.0`) | Production Beta | [README](first-edition/README.md) / [User Guide](first-edition/docs/LPX%20%5BZL%5D%20First%20Edition%20-%20User%20Guide.md) / [Source](first-edition/src/) |
 
 ## Downloading for Roblox Studio
 
