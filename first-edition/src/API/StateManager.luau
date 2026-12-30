@@ -1,8 +1,9 @@
 --!strict
 -- LPX [ZL] StateManager
 -- Owns the canonical state for every loop, validates inputs, fires change
--- signals, and bridges to the per-loop Loop BindableEvent so fixtures and
--- panels stay in sync.
+-- signals, mirrors live state as attributes on each loop folder
+-- (LPX_Enabled, LPX_Dim, LPX_RGB), and bridges to the per-loop Loop
+-- BindableEvent so fixtures and panels stay in sync.
 --
 -- Loop addressing strategy:
 --   Each loop is assigned a stable string ID at init. The ID is derived from
@@ -136,52 +137,29 @@ local function fireLoopEvent(loop: Instance, body: any)
 	end
 end
 
-local function writeValuesFolder(loop: Instance, state: { Enabled: boolean, RGB: Color3, Dim: number })
-	local v = loop:FindFirstChild("Values")
-	if not v then return end
-	local enabled = v:FindFirstChild("Enabled")
-	if enabled and enabled:IsA("BoolValue") then enabled.Value = state.Enabled end
-	local rgb = v:FindFirstChild("RGB")
-	if rgb and rgb:IsA("Color3Value") then rgb.Value = state.RGB end
-	local dim = v:FindFirstChild("Dim")
-	if dim and dim:IsA("NumberValue") then dim.Value = state.Dim end
+local function writeLoopAttributes(loop: Instance, state: { Enabled: boolean, RGB: Color3, Dim: number })
+	loop:SetAttribute("LPX_Enabled", state.Enabled)
+	loop:SetAttribute("LPX_RGB", state.RGB)
+	loop:SetAttribute("LPX_Dim", state.Dim)
 end
 
-local function readValuesFolder(loop: Instance): { Enabled: boolean, RGB: Color3, Dim: number }
+local function readInitialState(loop: Instance): { Enabled: boolean, RGB: Color3, Dim: number }
 	local out = {
 		Enabled = Config.Defaults.Enabled,
 		RGB = Config.Defaults.RGB,
 		Dim = Config.Defaults.Dim,
 	}
-	local v = loop:FindFirstChild("Values")
-	if not v then return out end
-	local enabled = v:FindFirstChild("Enabled")
-	if enabled and enabled:IsA("BoolValue") then out.Enabled = enabled.Value end
-	local rgb = v:FindFirstChild("RGB")
-	if rgb and rgb:IsA("Color3Value") then out.RGB = rgb.Value end
-	local dim = v:FindFirstChild("Dim")
-	if dim and dim:IsA("NumberValue") then out.Dim = clamp(dim.Value, Config.DimMin, Config.DimMax) end
-	return out
-end
-
--- Fixtures, panels and external fixtures read this folder, so a loop added
--- without one gets it here.
-local function ensureValuesFolder(loop: Instance)
-	if loop:FindFirstChild("Values") then return end
-	local folder = Instance.new("Folder")
-	folder.Name = "Values"
-	local specs: { { name: string, class: string } } = {
-		{ name = "Enabled", class = "BoolValue" },
-		{ name = "RGB", class = "Color3Value" },
-		{ name = "Dim", class = "NumberValue" },
-	}
-	for _, spec in ipairs(specs) do
-		local value = Instance.new(spec.class) :: any
-		value.Name = spec.name
-		value.Value = (Config.Defaults :: any)[spec.name]
-		value.Parent = folder
+	local settingsMod = loop:FindFirstChild("Settings")
+	if settingsMod and settingsMod:IsA("ModuleScript") then
+		local ok, cfg = pcall(require, settingsMod)
+		if ok and type(cfg) == "table" then
+			local c = cfg :: any
+			if type(c.defaultEnabled) == "boolean" then out.Enabled = c.defaultEnabled end
+			if typeof(c.defaultRGB) == "Color3" then out.RGB = c.defaultRGB end
+			if type(c.defaultDim) == "number" then out.Dim = clamp(c.defaultDim, Config.DimMin, Config.DimMax) end
+		end
 	end
-	folder.Parent = loop
+	return out
 end
 
 local function emitChange(id: string, state: { Enabled: boolean, RGB: Color3, Dim: number }, source: string)
@@ -215,7 +193,7 @@ function StateManager.Init(zlSystem: Instance)
 	local validLoops: { { index: number, loop: Instance, base: string } } = {}
 
 	for index, loop in ipairs(children) do
-		-- Loops can be Folder, Handles, or other containers; require a Loop BindableEvent child as the marker.
+		-- Loops can be Folder or other containers; require a Loop BindableEvent child as the marker.
 		if not loop:FindFirstChild("Loop") then continue end
 		local base = slugify(loop.Name)
 		nameCounts[base] = (nameCounts[base] or 0) + 1
@@ -229,8 +207,9 @@ function StateManager.Init(zlSystem: Instance)
 			loopsById[id] = entry.loop
 			idByLoop[entry.loop] = id
 			indexById[id] = entry.index
-			ensureValuesFolder(entry.loop)
-			stateById[id] = readValuesFolder(entry.loop)
+			local initial = readInitialState(entry.loop)
+			stateById[id] = initial
+			writeLoopAttributes(entry.loop, initial)
 			dbg("registered loop", id, "->", entry.loop.Name)
 		end
 	end
@@ -249,8 +228,9 @@ function StateManager.Init(zlSystem: Instance)
 			loopsById[id] = entry.loop
 			idByLoop[entry.loop] = id
 			indexById[id] = entry.index
-			ensureValuesFolder(entry.loop)
-			stateById[id] = readValuesFolder(entry.loop)
+			local initial = readInitialState(entry.loop)
+			stateById[id] = initial
+			writeLoopAttributes(entry.loop, initial)
 			dbg("registered loop", id, "->", entry.loop.Name)
 		end
 	end
@@ -305,7 +285,7 @@ function StateManager.SetLoop(ref: any, patch: any, source: string?, skipLoopEve
 		Dim = if normalized.Dim ~= nil then normalized.Dim else current.Dim,
 	}
 	stateById[id] = merged
-	writeValuesFolder(loop, merged)
+	writeLoopAttributes(loop, merged)
 	if not skipLoopEvent then
 		fireLoopEvent(loop, merged)
 	end

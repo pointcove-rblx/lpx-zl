@@ -20,12 +20,12 @@ LPX [ZL] First Edition (Folder)
     Bootstrap (Script)
     Request (BindableFunction)
     LoopChanged (BindableEvent)
-  EXTERNAL_FIXTURE_fixedColor (Model)
+  EXTERNAL_FIXTURE_fixedColor (Folder)
     LPXFixtureDriver (Script)
-      ValuesFolder (ObjectValue)
-  EXTERNAL_FIXTURE_RGB (Model)
+      TargetLoop (ObjectValue)
+  EXTERNAL_FIXTURE_RGB (Folder)
     LPXFixtureDriver (Script)
-      ValuesFolder (ObjectValue)
+      TargetLoop (ObjectValue)
   Loops (Folder)
     1 | Untitled Loop (Folder)
       Loop (BindableEvent)
@@ -38,10 +38,6 @@ LPX [ZL] First Edition (Folder)
         LPX-SQSFE-W (Model)
       Switches (Folder)
         IOT_DISP_SG (Model)
-      Values (Folder)
-        Enabled (BoolValue)
-        RGB (Color3Value)
-        Dim (NumberValue)
 ```
 
 What each top-level object does:
@@ -50,7 +46,7 @@ What each top-level object does:
 - `MainRelay`: Server script that listens on `Main` and forwards `SetLoopData` messages to the target loop's `Loop` event.
 - `FixtureDriver`: Shared server script that drives your own custom fixtures inside any loop's `Lights` folder when their parts and lights carry the `LPX_Shared` attribute.
 - `API`: Server-side control and sync layer. `Bootstrap` starts it at server boot, `StateManager` holds canonical loop state, `Config` holds settings and topic names, `LPXAPI` is the module interface, `Request` is the `BindableFunction` interface, and `LoopChanged` fires whenever any loop changes.
-- `EXTERNAL_FIXTURE_fixedColor` and `EXTERNAL_FIXTURE_RGB`: Templates for lights that have to live outside `Loops`. Each holds a `LPXFixtureDriver` script and a `ValuesFolder` `ObjectValue`. Leaving the two templates at the root does nothing at runtime because their scripts exit immediately when their parent is not a `BasePart`.
+- `EXTERNAL_FIXTURE_fixedColor` and `EXTERNAL_FIXTURE_RGB`: Templates for lights that have to live outside `Loops`. Each folder holds a `LPXFixtureDriver` script and a `TargetLoop` `ObjectValue`. Leaving the two templates at the root does nothing at runtime because their scripts exit immediately when their parent is not a `BasePart`.
 - `Loops`: Holds one folder per lighting loop. The kit comes with one working starter loop named `1 | Untitled Loop` that contains all five included fixture models and one `IOT_DISP_SG` wall panel.
 
 ## Installing the System
@@ -70,31 +66,22 @@ There are two entry paths into a loop: a wall panel press (or a raw fire on `Mai
 1. A player presses Toggle, `+`, `-`, or a color swatch on `IOT_DISP_SG`.
 2. `LPX_ZL_PrB.MainModule` fires `LPX [ZL] First Edition.Main` with `{ header = "SetLoopData", loop = loopIndex, body = { Enabled = ..., RGB = ..., Dim = ... } }`.
 3. `MainRelay` receives the event on `Main`, looks up `Loops:GetChildren()[data.loop]`, and fires that loop's `Loop` `BindableEvent` with `{ header = "SetLoopData", body = data.body }`.
-4. Every fixture driver inside `Lights`, the shared `FixtureDriver`, and every `IOT_DISP_SG` panel inside `Switches` listens on that `Loop` event and applies the new state.
-5. In parallel, `API.Bootstrap` hears the same `Main` event, resolves the loop's string ID, and calls `StateManager.SetLoop(id, data.body, "switch", true)`. Passing `true` for `skipLoopEvent` updates the state cache, writes the loop's `Values` folder, fires `API.LoopChanged` and module subscribers, and publishes to MessagingService (if enabled) without firing `Loop` a second time.
+4. Every fixture driver inside `Lights`, the shared `FixtureDriver`, any external fixture pointing `TargetLoop` at this loop, and every `IOT_DISP_SG` panel inside `Switches` listens on that `Loop` event and applies the new state.
+5. In parallel, `API.Bootstrap` hears the same `Main` event, resolves the loop's string ID, and calls `StateManager.SetLoop(id, data.body, "switch", true)`. Passing `true` for `skipLoopEvent` updates the state cache, mirrors the state to the loop folder's attributes (`LPX_Enabled`, `LPX_Dim`, `LPX_RGB`), fires `API.LoopChanged` and module subscribers, and publishes to MessagingService (if enabled) without firing `Loop` a second time.
 
 ### Path 2: API, Cross-Server Sync, or Open Cloud to Fixtures
 
 1. Your script calls `API.Request:Invoke(...)` or `LPXAPI.SetLoop(...)`, or `API.Bootstrap` receives a MessagingService message.
-2. `StateManager.SetLoop` validates the patch, merges any omitted fields (`Enabled`, `RGB`, or `Dim`) with the loop's current state, updates its cache, and writes the merged values into the loop's `Values` folder.
-3. `StateManager` fires the loop's `Loop` `BindableEvent` directly (bypassing `Main` and `MainRelay`) so all fixtures and wall panels update immediately.
+2. `StateManager.SetLoop` validates the patch, merges any omitted fields (`Enabled`, `RGB`, or `Dim`) with the loop's current state, updates its cache, and mirrors the merged state onto the loop folder's attributes.
+3. `StateManager` fires the loop's `Loop` `BindableEvent` directly (bypassing `Main` and `MainRelay`) so all included, shared, and external fixtures and all wall panels update immediately.
 4. `StateManager` notifies all `OnLoopChanged` / `OnAnyLoopChanged` callbacks, which also fires `API.LoopChanged` and triggers outbound MessagingService publishes if turned on in `API.Config`.
 
-### What the `Values` Folder Does
+### Startup State and Live Loop Attributes
 
-Each loop has a `Values` folder with three value objects:
+LPX [ZL] First Edition does not use legacy `Values` folders (`BoolValue`, `Color3Value`, `NumberValue`). Instead:
 
-- `Enabled` (`BoolValue`, default `true`)
-- `RGB` (`Color3Value`, default `255, 255, 255`)
-- `Dim` (`NumberValue`, default `100`)
-
-It serves three jobs:
-
-1. **Startup state**: `StateManager`, `LPXFixtureDriver`, `FixtureDriver`, and `IOT_DISP_SG` read `Values` when the server starts. If you want a loop to boot off, at 50% dim, or in warm white, edit those three values in Studio.
-2. **Live mirror**: `StateManager` writes every state change back into `Values`, so any script that inspects the folder sees current state.
-3. **External fixture bridge**: `EXTERNAL_FIXTURE_fixedColor` and `EXTERNAL_FIXTURE_RGB` subscribe to `.Changed` on `Values.Enabled`, `Values.Dim`, and `Values.RGB`.
-
-If you build a loop without a `Values` folder, `StateManager.Init` creates one at server start using `API.Config.Defaults`.
+1. **Startup state**: Set `defaultEnabled`, `defaultDim`, and `defaultRGB` in the loop's `Settings` `ModuleScript`. `StateManager`, `LPXFixtureDriver`, `FixtureDriver`, external fixtures, and `IOT_DISP_SG` all read those fields when the server boots (falling back to `API.Config.Defaults`: `true`, `100`, white).
+2. **Live mirror**: `StateManager` writes `LPX_Enabled` (boolean), `LPX_Dim` (number), and `LPX_RGB` (`Color3`) attributes directly onto each loop folder on startup and on every state change, so you can inspect live loop state in Explorer or from other scripts with `:GetAttribute(...)`.
 
 ## Creating, Naming, and Removing Loops
 
@@ -108,14 +95,18 @@ If you build a loop from scratch instead of duplicating, `StateManager` treats a
 - `Lights` (`Folder`)
 - `Switches` (`Folder`)
 - `Settings` (`ModuleScript`)
-- `Values` (`Folder`, optional; created automatically at startup if missing)
 
 ### Loop Settings (`Settings` ModuleScript)
 
-Each loop's `Settings` module controls two things:
+Each loop's `Settings` module controls its starting state, toggle fade behavior, and wall panel preset colors:
 
 ```lua
 local module = {
+
+	-- Starting state when the server boots:
+	defaultEnabled = true,
+	defaultDim = 100,
+	defaultRGB = Color3.fromRGB(255, 255, 255),
 
 	-- Fade on toggle:
 	-- false = instant boolean on/off (default, original LPX [ZL] behaviour).
@@ -126,7 +117,6 @@ local module = {
 	-- Preset Colors:
 	-- Add up to 12 colors to the color picker menu on the switch (2 rows of 6).
 	-- Swatches are ordered alphabetically by name.
-
 	presetColors = {
 		["BrightWhite"] = Color3.fromRGB(255, 255, 255),
 		["Blue"] = Color3.fromRGB(0, 38, 255),
@@ -171,7 +161,7 @@ When calling the API, a loop reference can be any of four things: the ID string 
 
 ### Removing a Loop
 
-Delete the loop folder from `Loops` in Studio. If any external fixture in your place has its `ValuesFolder` pointing at that loop's `Values`, repoint or remove that fixture driver so it does not warn on startup. Renaming or deleting loops that share a duplicate base slug will shift their `-1`, `-2` suffixes on the next server start.
+Delete the loop folder from `Loops` in Studio. If any external fixture in your place has its `TargetLoop` pointing at that loop, repoint or remove that fixture driver so it does not warn on startup. Renaming or deleting loops that share a duplicate base slug will shift their `-1`, `-2` suffixes on the next server start.
 
 ## Adding Fixtures
 
@@ -215,9 +205,9 @@ When a light has to live outside `LPX [ZL] First Edition.Loops` (for example, in
 
 Setup steps:
 
-1. Copy `LPXFixtureDriver` (with its child `ValuesFolder` `ObjectValue`) from the template you want and paste it directly inside the `BasePart` that holds your `Light` (`SurfaceLight`, `PointLight`, or `SpotLight`).
-2. Select `ValuesFolder` and set its `Value` property to the controlling loop's `Values` folder.
-3. Set the `Light`'s `Brightness` property in Studio to its desired 100% output. The script reads that value at server start and also reads `Settings.fadeOnToggle` from the controlling loop.
+1. Copy `LPXFixtureDriver` (with its child `TargetLoop` `ObjectValue`) from the template you want and paste it directly inside the `BasePart` that holds your `Light` (`SurfaceLight`, `PointLight`, or `SpotLight`).
+2. Select `TargetLoop` and set its `Value` property to the controlling loop folder inside `Loops` (for example, `1 | Untitled Loop`).
+3. Set the `Light`'s `Brightness` property in Studio to its desired 100% output. The script reads that value at server start, subscribes directly to the loop's `Loop` `BindableEvent`, and reads `defaultEnabled`, `defaultDim`, `defaultRGB`, and `fadeOnToggle` from the loop's `Settings`.
 
 ## Wall Panels (`IOT_DISP_SG`)
 
@@ -257,14 +247,13 @@ All API settings live in `LPX [ZL] First Edition.API.Config`:
 | `Topics.Events` | `"LPX_ZL_Events"` | MessagingService topic `Bootstrap` publishes outbound state changes to. |
 | `DimMin` | `0` | Minimum allowed `Dim` value; lower numbers are clamped to this. |
 | `DimMax` | `100` | Maximum allowed `Dim` value; higher numbers are clamped to this. |
-| `Defaults.Enabled` | `true` | Starting `Enabled` value when a loop has no `Values.Enabled`. |
-| `Defaults.Dim` | `100` | Starting `Dim` value when a loop has no `Values.Dim`. |
-| `Defaults.RGB` | `Color3.fromRGB(255, 255, 255)` | Starting `RGB` value when a loop has no `Values.RGB`. |
+| `Defaults.Enabled` | `true` | Starting `Enabled` value when a loop's `Settings` omits `defaultEnabled`. |
+| `Defaults.Dim` | `100` | Starting `Dim` value when a loop's `Settings` omits `defaultDim`. |
+| `Defaults.RGB` | `Color3.fromRGB(255, 255, 255)` | Starting `RGB` value when a loop's `Settings` omits `defaultRGB`. |
 | `Sources.Local` | `"local"` | Default source tag for `LPXAPI` and `API.Request` calls when you omit `source`. |
 | `Sources.Switch` | `"switch"` | Source tag for changes arriving on `Main` (wall panels). |
 | `Sources.Sync` | `"sync"` | Source tag for changes arriving from another server over `Topics.Sync`. |
 | `Sources.External` | `"external"` | Source tag for commands arriving from Open Cloud over `Topics.External`. |
-| `Sources.Init` | `"init"` | Source tag constant reserved for initial state loads. |
 | `DebugLogging` | `false` | When `true`, `StateManager` prints every loop registration and `SetLoop` call. |
 | `EnableCrossServerSync` | `false` | When `true`, mirrors loop changes across all live servers of the experience. |
 | `EnableExternalCommands` | `false` | When `true`, accepts Open Cloud MessagingService commands on `Topics.External`. |
@@ -434,7 +423,7 @@ When enabled, `API.Bootstrap` publishes every successful state change (from ever
 - **Wall panel stays on `"LPX [ZL] device is initializing..."`**: Wait the full 13.8 seconds. If it never switches to `LightSwitchGUI`, check Output for errors about a missing `Settings` module, `Main` event, or `Loop` event.
 - **Included or custom fixtures do not react**: Verify the fixture is inside `<Loop>.Lights` and the loop folder contains a `BindableEvent` named `Loop`. For custom fixtures, check that `LPX_Shared = true` is set on the lens parts and light objects, and remove `LPX_Shared` from any included fixture that already has `LPXFixtureDriver`.
 - **`LPX_OffMaterial` has no effect**: Check Output for `[LPX:FixtureDriver] Invalid LPX_OffMaterial`. The attribute value must match an exact `Enum.Material` member name (case-sensitive, for example `SmoothPlastic`).
-- **External fixture does not respond**: Make sure `LPXFixtureDriver` (and its child `ValuesFolder`) is parented directly inside the `BasePart` that contains the `Light`, and that `ValuesFolder.Value` points to the controlling loop's `Values` folder.
+- **External fixture does not respond**: Make sure `LPXFixtureDriver` (and its child `TargetLoop`) is parented directly inside the `BasePart` that contains the `Light`, and that `TargetLoop.Value` points to the controlling loop folder inside `Loops`.
 - **Studio Command Bar shows old state from `require(API.LPXAPI)`**: Studio's Command Bar runs in a separate module cache from live Server Scripts. When inspecting or changing live state from the Command Bar during a playtest, use `workspace["LPX [ZL] First Edition"].API.Request:Invoke(...)` instead of `require(API.LPXAPI)`.
 - **Panel logos or case mesh do not render for another creator**: LPX uses four external assets: `10809464764` (`Images/LPX_Logo`), `10806722481` (`LPX_ZL_W`), `96344052557968` (`AUFW_25 Logo`), and `133433279025146` (`PointCove_LogoWordingFinal_WT` mesh). If any of them fail to load in another account's place, check Asset Access in Creator Dashboard and set them to Open Use, or swap in your own asset IDs.
 - **Cross-server sync or Open Cloud commands do nothing**: Confirm the place is published, the relevant flags in `API.Config` are `true`, the topic strings match, and your Open Cloud key includes the `universe-messaging-service:publish` scope. If holding `+` or `-` on a wall panel with `EnableCrossServerSync = true` drops updates in a 1-player server, you hit Roblox's MessagingService publish rate limit (holding a dim button fires about 8 updates per second).

@@ -17,7 +17,7 @@ return {
 	DimMin = 0,
 	DimMax = 100,
 
-	-- Defaults applied on initialization if a Values folder is missing fields
+	-- Defaults applied on initialization if a loop's Settings module omits fields
 	Defaults = {
 		Enabled = true,
 		Dim = 100,
@@ -32,7 +32,6 @@ return {
 		Switch   = "switch",    -- physical IOT switch in the experience
 		Sync     = "sync",      -- arrived via MessagingService from another server in this experience
 		External = "external",  -- arrived via Open Cloud from outside Roblox
-		Init     = "init",      -- initial state load from Values folder
 	},
 
 	-- If true, the StateManager prints every state mutation. Leave false in production.

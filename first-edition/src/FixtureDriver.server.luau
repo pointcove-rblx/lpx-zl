@@ -12,8 +12,8 @@
 -- LPX_ReplaceColor (boolean, optional): the loop colour replaces the part's
 -- colour instead of tinting it, so white is real white.
 --
--- Respects each loop's Settings.fadeOnToggle (false = instant boolean on/off,
--- true = smooth 0.5s sine fade between 0 and last set brightness).
+-- Respects each loop's Settings (defaultEnabled, defaultDim, defaultRGB, and
+-- fadeOnToggle).
 
 local TweenService = game:GetService("TweenService")
 
@@ -32,12 +32,17 @@ local function wire(loop: Instance)
 		return
 	end
 
+	local state: any = { Enabled = true, RGB = Color3.new(1, 1, 1), Dim = 100 }
 	local fadeOnToggle = false
 	local settingsMod = loop:FindFirstChild("Settings")
 	if settingsMod and settingsMod:IsA("ModuleScript") then
 		local ok, cfg = pcall(require, settingsMod)
-		if ok and type(cfg) == "table" and (cfg :: any).fadeOnToggle == true then
-			fadeOnToggle = true
+		if ok and type(cfg) == "table" then
+			local c = cfg :: any
+			if c.fadeOnToggle == true then fadeOnToggle = true end
+			if type(c.defaultEnabled) == "boolean" then state.Enabled = c.defaultEnabled end
+			if typeof(c.defaultRGB) == "Color3" then state.RGB = c.defaultRGB end
+			if type(c.defaultDim) == "number" then state.Dim = math.clamp(c.defaultDim, 0, 100) end
 		end
 	end
 
@@ -77,17 +82,6 @@ local function wire(loop: Instance)
 	end
 	if #parts == 0 and #lights == 0 then
 		return
-	end
-
-	local state: any = { Enabled = true, RGB = Color3.new(1, 1, 1), Dim = 100 }
-	local values = loop:FindFirstChild("Values")
-	if values then
-		for key in state do
-			local value = values:FindFirstChild(key) :: any
-			if value then
-				state[key] = value.Value
-			end
-		end
 	end
 
 	local activeTweens: { Tween } = {}
@@ -194,7 +188,6 @@ local function wire(loop: Instance)
 			return
 		end
 
-		-- Reworked sine fade on toggle: 0 <-> last set brightness.
 		if not state.Enabled then
 			if prevEnabled == false then
 				for _, entry in parts do
@@ -238,7 +231,6 @@ local function wire(loop: Instance)
 			return
 		end
 
-		-- state.Enabled == true (fadeOnToggle == true)
 		local info = if prevEnabled == false then FADE_TOGGLE else FADE_DIM
 		for _, entry in parts do
 			entry.part.Material = entry.material

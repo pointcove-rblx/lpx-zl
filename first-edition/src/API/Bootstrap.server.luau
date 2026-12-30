@@ -29,7 +29,7 @@ end
 
 print("[LPX:Bootstrap] starting v" .. Config.Version)
 
--- 1. Initialize state from the existing Values folders ----------------------
+-- 1. Initialize state from each loop's Settings module ------------------
 StateManager.Init(zl)
 print("[LPX:Bootstrap] initialized " .. #LPXAPI.ListLoops() .. " loops")
 
@@ -96,7 +96,7 @@ end
 
 -- 2. Intercept the Main BindableEvent so switch updates flow through ---------
 -- MainRelay listens on Main and forwards to the per-loop Loop event. We add a
--- parallel listener that updates the StateManager cache, Values folder, and
+-- parallel listener that updates the StateManager cache, loop attributes, and
 -- subscribers without re-firing the per-loop Loop BindableEvent.
 local main = zl:FindFirstChild("Main")
 if main and main:IsA("BindableEvent") then

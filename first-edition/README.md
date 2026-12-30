@@ -39,10 +39,11 @@ This starter pack includes the `LPX [ZL] First Edition` folder with one working 
 Duplicate `1 | Untitled Loop` inside `Loops`, rename the copy, place its fixtures in `Lights`, and place its wall panel(s) in `Switches`.
 
 - **Loop IDs**: Derived at server start from the text before the first `|` in the loop folder name, trimmed, lowercased, with spaces turned into hyphens (for example, `1-1 | Receiving` becomes `"1-1"`). Duplicate base names receive `-1`, `-2`, and so on in child order.
-- **`Settings` ModuleScript**: Each loop has its own `Settings` module with two options:
+- **`Settings` ModuleScript**: Each loop has its own `Settings` module with:
+  - `defaultEnabled`, `defaultDim`, `defaultRGB`: Starting state when the server boots (defaults: `true`, `100`, white).
   - `fadeOnToggle`: `false` (default) uses instant boolean on/off; `true` runs a 0.5-second sine fade between `0` and the last set brightness when turning off or on. Dim and color changes while on always tween over 0.5 seconds.
   - `presetColors`: Up to 12 preset color swatches shown on the wall panel (2 rows of 6, sorted alphabetically by key name).
-- **`Values` folder**: Holds `Enabled`, `RGB`, and `Dim`. Edit these in Studio to set a loop's starting state. At runtime, `StateManager` keeps them updated and external fixtures read from them. Missing `Values` folders are created automatically at startup.
+- **Live loop attributes**: At runtime, `StateManager` mirrors each loop's live state onto the loop folder as attributes (`LPX_Enabled`, `LPX_Dim`, `LPX_RGB`).
 
 ### Adding Fixtures
 
@@ -50,7 +51,7 @@ Duplicate `1 | Untitled Loop` inside `Loops`, rename the copy, place its fixture
 - **Your own fixtures (shared `FixtureDriver`)**: Place your custom model, parts, or lights inside a loop's `Lights` folder and add the boolean attribute `LPX_Shared = true` to each controlled `BasePart` and `PointLight`/`SpotLight`/`SurfaceLight`. Do not tag included fixtures that already have `LPXFixtureDriver`. Optional attributes on parts:
   - `LPX_OffMaterial` (string): Exact `Enum.Material` name (such as `"SmoothPlastic"`) to keep unlit props visible in their starting color when off.
   - `LPX_ReplaceColor` (boolean): Set to `true` so the loop color replaces the part's starting color instead of tinting it.
-- **External fixtures**: For lights that must live outside `Loops`, copy `LPXFixtureDriver` and its child `ValuesFolder` from `EXTERNAL_FIXTURE_fixedColor` (keeps its own color) or `EXTERNAL_FIXTURE_RGB` (takes loop color) directly into the `BasePart` holding your `Light`, and set `ValuesFolder.Value` to the controlling loop's `Values` folder.
+- **External fixtures**: For lights that must live outside `Loops`, copy `LPXFixtureDriver` and its child `TargetLoop` `ObjectValue` from `EXTERNAL_FIXTURE_fixedColor` (keeps its own color) or `EXTERNAL_FIXTURE_RGB` (takes loop color) directly into the `BasePart` holding your `Light`, and set `TargetLoop.Value` to the controlling loop folder inside `Loops`.
 
 ### Wall Panels (`IOT_DISP_SG`)
 
@@ -81,7 +82,8 @@ Both APIs are server-only. See [LPX [ZL] First Edition - User Guide.md](docs/LPX
 
 ### [V1.0, 26DEC1, 12/29/2026]
 - Initial Production Beta release of LPX [ZL] First Edition.
-- Added per-loop `Settings.fadeOnToggle` (`false` for instant boolean enable, `true` for 0.5s sine fade between `0` and last set brightness).
+- Added per-loop `Settings.fadeOnToggle` (`false` for instant boolean enable, `true` for 0.5s sine fade between `0` and last set brightness) and startup defaults (`defaultEnabled`, `defaultDim`, `defaultRGB`).
+- Removed deprecated `Values` folders and `ValueBase` state objects in favor of `Settings` defaults, live loop attributes (`LPX_Enabled`, `LPX_Dim`, `LPX_RGB`), and direct `Loop` `BindableEvent` subscription (`TargetLoop`) on external fixtures.
 - Added shared `FixtureDriver` (`LPX_Shared`, `LPX_OffMaterial`, `LPX_ReplaceColor`) and server-side `API` (`Request`, `LoopChanged`, `LPXAPI`, optional MessagingService sync and Open Cloud commands).
 - Updated `IOT_DISP_SG` wall panel (dim-hold release/leave and touch tap handling, alphabetical preset swatches, unpublished place `PanelID` support, auto-scaled loop titles).
 

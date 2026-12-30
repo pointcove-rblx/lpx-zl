@@ -2,24 +2,17 @@ return function(script_)
 	local Loop = script_.Parent.Parent.Parent
 	local MainRemote = Loop.Parent.Parent:WaitForChild("Main")
 	local Remote = Loop:WaitForChild("Loop")
+	local settings_prl = require(Loop:WaitForChild("Settings", 9e9))
 	local LoopData = {
-		Enabled = true,
-		RGB = Color3.fromRGB(255, 255, 255),
-		Dim = 100,
+		Enabled = (type(settings_prl.defaultEnabled) == "boolean") and settings_prl.defaultEnabled or true,
+		RGB = (typeof(settings_prl.defaultRGB) == "Color3") and settings_prl.defaultRGB or Color3.fromRGB(255, 255, 255),
+		Dim = (type(settings_prl.defaultDim) == "number") and math.clamp(settings_prl.defaultDim, 0, 100) or 100,
 	}
-	local Values = Loop:FindFirstChild("Values")
-	if Values then
-		for key in LoopData do
-			local value = Values:FindFirstChild(key)
-			if value then LoopData[key] = value.Value end
-		end
-	end
 
 	local LocalDispGUI = script_.Parent.Screen.SurfaceGui
 	local LightSwitchGUI = LocalDispGUI.LightSwitchGUI
 	local ConfigWindow = LightSwitchGUI.ConfigWindow
 	local ToggleBtn = LightSwitchGUI.Toggle
-	local settings_prl = require(Loop:WaitForChild("Settings", 9e9))
 
 	local digits = {}
 	local function NumToLetter(Num)

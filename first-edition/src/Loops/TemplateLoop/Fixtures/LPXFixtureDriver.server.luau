@@ -17,12 +17,16 @@ local LightBrick = script.Parent
 local LightEm = LightBrick:FindFirstChildWhichIsA("Light")
 local TopBrightness = (LightEm and LightEm.Brightness > 0) and LightEm.Brightness or 1
 
+local State = { Enabled = true, RGB = Color3.fromRGB(255, 255, 255), Dim = 100 }
 local fadeOnToggle = false
 local settingsMod = LoopFolder:FindFirstChild("Settings")
 if settingsMod and settingsMod:IsA("ModuleScript") then
 	local ok, cfg = pcall(require, settingsMod)
-	if ok and type(cfg) == "table" and cfg.fadeOnToggle == true then
-		fadeOnToggle = true
+	if ok and type(cfg) == "table" then
+		if cfg.fadeOnToggle == true then fadeOnToggle = true end
+		if type(cfg.defaultEnabled) == "boolean" then State.Enabled = cfg.defaultEnabled end
+		if typeof(cfg.defaultRGB) == "Color3" then State.RGB = cfg.defaultRGB end
+		if type(cfg.defaultDim) == "number" then State.Dim = math.clamp(cfg.defaultDim, 0, 100) end
 	end
 end
 
@@ -33,7 +37,6 @@ local OFF_COLOR = Color3.fromRGB(35, 35, 35)
 -- Keep LED opaque so dimming never vanishes behind a Glass cover.
 LightBrick.Transparency = 0
 
-local State = { Enabled = true, RGB = Color3.fromRGB(255, 255, 255), Dim = 100 }
 local activeBrickTween = nil
 local activeLightTween = nil
 local tweenToken = 0
@@ -97,7 +100,6 @@ local function apply(isInit)
 
 		LightBrick.Material = Enum.Material.Neon
 		if prevEnabled == false then
-			-- Boolean enable: snap straight to the last set brightness and colour.
 			LightBrick.Color = dimmedColor
 			if LightEm then
 				LightEm.Color = base
@@ -151,7 +153,6 @@ local function apply(isInit)
 		return
 	end
 
-	-- State.Enabled == true (fadeOnToggle == true)
 	LightBrick.Material = Enum.Material.Neon
 	local info = (prevEnabled == false) and FADE_TOGGLE or FADE_DIM
 	if prevEnabled == false and LightEm and not LightEm.Enabled then
@@ -182,11 +183,4 @@ Loop.Event:Connect(function(data)
 	apply(false)
 end)
 
-local Values = LoopFolder:FindFirstChild("Values")
-if Values then
-	for key in State do
-		local value = Values:FindFirstChild(key)
-		if value then State[key] = value.Value end
-	end
-end
 apply(true)

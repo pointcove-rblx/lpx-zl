@@ -1,33 +1,35 @@
 -- LPX [ZL] external fixture driver, for a light that lives outside the Loops folder.
---   1. Move this script (with its ValuesFolder) into the part that holds the light.
---   2. Set ValuesFolder.Value to the Values folder of the loop that should control it.
--- The light takes the loop's colour.
--- Respects the target loop's Settings.fadeOnToggle.
+--   1. Move this script (with its TargetLoop) into the BasePart that holds the light.
+--   2. Set TargetLoop.Value to the controlling loop folder inside Loops.
+-- The light takes the loop's colour, dim, and on/off state.
+-- Reads defaultEnabled, defaultDim, defaultRGB, and fadeOnToggle from the loop's Settings.
 
 local TweenService = game:GetService("TweenService")
 
 local LightBrick = script.Parent
 if not LightBrick:IsA("BasePart") then return end -- still the unused template
 
-local reference = script:FindFirstChild("ValuesFolder")
+local reference = script:FindFirstChild("TargetLoop")
 local LightEm = LightBrick:FindFirstChildWhichIsA("Light")
-if not (reference and reference.Value and LightEm) then
-	warn("[LPX] " .. script:GetFullName() .. " needs a light in its part and a ValuesFolder set to a loop's Values")
+local LoopFolder = reference and reference:IsA("ObjectValue") and reference.Value or nil
+local LoopEvent = LoopFolder and LoopFolder:FindFirstChild("Loop")
+if not (LoopFolder and LoopEvent and LoopEvent:IsA("BindableEvent") and LightEm) then
+	warn("[LPX] " .. script:GetFullName() .. " needs a Light in its part and TargetLoop set to a loop folder")
 	return
 end
 
-local LoopVal = reference.Value
 local TopBrightness = (LightEm.Brightness > 0) and LightEm.Brightness or 1
 
+local State = { Enabled = true, RGB = Color3.fromRGB(255, 255, 255), Dim = 100 }
 local fadeOnToggle = false
-local loopFolder = LoopVal.Parent
-if loopFolder then
-	local settingsMod = loopFolder:FindFirstChild("Settings")
-	if settingsMod and settingsMod:IsA("ModuleScript") then
-		local ok, cfg = pcall(require, settingsMod)
-		if ok and type(cfg) == "table" and cfg.fadeOnToggle == true then
-			fadeOnToggle = true
-		end
+local settingsMod = LoopFolder:FindFirstChild("Settings")
+if settingsMod and settingsMod:IsA("ModuleScript") then
+	local ok, cfg = pcall(require, settingsMod)
+	if ok and type(cfg) == "table" then
+		if cfg.fadeOnToggle == true then fadeOnToggle = true end
+		if type(cfg.defaultEnabled) == "boolean" then State.Enabled = cfg.defaultEnabled end
+		if typeof(cfg.defaultRGB) == "Color3" then State.RGB = cfg.defaultRGB end
+		if type(cfg.defaultDim) == "number" then State.Dim = math.clamp(cfg.defaultDim, 0, 100) end
 	end
 end
 
@@ -46,9 +48,9 @@ local function cancelTweens()
 end
 
 local function apply(isInit)
-	local on = LoopVal.Enabled.Value
-	local level = math.clamp(LoopVal.Dim.Value / 100, 0, 1)
-	local base = LoopVal.RGB.Value
+	local on = State.Enabled
+	local level = math.clamp(State.Dim / 100, 0, 1)
+	local base = State.RGB
 	local targetBrightness = TopBrightness * level
 	local dimmedColor = Color3.new(base.R * level, base.G * level, base.B * level)
 	local prevEnabled = lastEnabled
@@ -83,7 +85,6 @@ local function apply(isInit)
 		return
 	end
 
-	-- fadeOnToggle == true
 	if not on then
 		if prevEnabled == false then
 			LightBrick.Material = Enum.Material.Neon
@@ -100,7 +101,7 @@ local function apply(isInit)
 		local lt = TweenService:Create(LightEm, FADE_TOGGLE, { Brightness = 0 })
 		activeLightTween = lt
 		lt.Completed:Once(function()
-			if tweenToken == myToken and not LoopVal.Enabled.Value then
+			if tweenToken == myToken and not State.Enabled then
 				LightEm.Enabled = false
 				LightEm.Brightness = 0
 			end
@@ -124,7 +125,12 @@ local function apply(isInit)
 	activeLightTween:Play()
 end
 
-LoopVal.Enabled.Changed:Connect(function() apply(false) end)
-LoopVal.Dim.Changed:Connect(function() apply(false) end)
-LoopVal.RGB.Changed:Connect(function() apply(false) end)
+LoopEvent.Event:Connect(function(data)
+	if type(data) ~= "table" or data.header ~= "SetLoopData" or type(data.body) ~= "table" then return end
+	for key in State do
+		if data.body[key] ~= nil then State[key] = data.body[key] end
+	end
+	apply(false)
+end)
+
 apply(true)
