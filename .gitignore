@@ -1,0 +1,12 @@
+# Roblox Studio binary/XML packages (published via GitHub Releases)
+*.rbxm
+*.rbxmx
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
