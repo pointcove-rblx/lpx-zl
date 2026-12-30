@@ -1,9 +1,11 @@
 # LPX [ZL]
 
+![LPX [ZL] Banner](assets/banner.png)
+
 Loop-based architectural lighting system for Roblox by Pointcove.
 
 - Roblox Group: https://www.roblox.com/groups/9161949
-- Communications Server: check our group page for the link
+- Discord Server: https://discord.gg/FhqJWjTjsb
 - Releases (Roblox Studio Packages): https://github.com/pointcove-rblx/lpx-zl/releases
 - License: [LICENSE](LICENSE) (`[P-URPL] Pointcove Universal Roblox Product License v1.0`)
 

@@ -1,7 +1,9 @@
 # LPX [ZL] First Edition
 
+![LPX [ZL] Banner](../assets/banner.png)
+
 - Roblox Group: https://www.roblox.com/groups/9161949
-- Communications Server: check our group page for the link
+- Discord Server: https://discord.gg/FhqJWjTjsb
 - Releases (Roblox Studio Package): https://github.com/pointcove-rblx/lpx-zl/releases
 - Full Documentation: [LPX [ZL] First Edition - User Guide.md](docs/LPX%20%5BZL%5D%20First%20Edition%20-%20User%20Guide.md)
 - License: [LICENSE](../LICENSE) (`[P-URPL] Pointcove Universal Roblox Product License v1.0`)
